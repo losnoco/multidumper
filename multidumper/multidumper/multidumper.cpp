@@ -143,12 +143,24 @@ void write_be32(FILE *f, unsigned int v)
 class gme_thread : public pfc::thread
 {
 	unsigned int solo_voice;
+	bool disable_fx;
+	bool instrument_mode;
 	unsigned int sample_rate;
 
 public:
 	void setSampleRate(unsigned int rate)
 	{
 		sample_rate = rate;
+	}
+
+	void enableFx(bool enable)
+	{
+		disable_fx = !enable;
+	}
+
+	void enableInstrumentMode(bool enable)
+	{
+		instrument_mode = enable;
 	}
 
 	void startVoice(unsigned int voice)
@@ -193,13 +205,27 @@ public:
 
 		gme_ignore_silence(gme, true);
 
-		gme_mute_voices(gme, mute_mask);
+		gme_mute_effects(gme, disable_fx);
+
+		if (instrument_mode)
+			gme_solo_instrument(gme, solo_voice);
+		else	
+			gme_mute_voices(gme, mute_mask);
 
 		gme_start_track(gme, track_number);
 
 		gme_set_fade(gme, length, fade);
 
-		name += gme_voice_name(gme, solo_voice);
+		if (instrument_mode)
+		{
+			char temp[16];
+			name += "Instrument ";
+			snprintf(temp, 15, "%03d", solo_voice);
+			name += temp;
+		}
+		else
+			name += gme_voice_name(gme, solo_voice);
+
 		name += ".wav";
 
 		FILE * fw = _tfopen(pfc::stringcvt::string_os_from_utf8(name), _T("wb"));
@@ -225,10 +251,10 @@ public:
 		{
 			int totlen = length + fade;
 
-			std::stringstream progress;
+			/*std::stringstream progress;
 			progress << solo_voice << "|" << 0 << "|" << totlen << "\r\n";
 
-			std::cout << progress.str();
+			std::cout << progress.str();*/
 
 			Sleep(100);
 		}
@@ -238,15 +264,21 @@ public:
 		while (!gme_track_ended(gme))
 		{
 			int mspass = gme_tell(gme);
+			double mspass_fmt = mspass / (double)1000;
 
 			int totlen = length + fade;
+			double totlen_fmt = totlen / (double)1000;
 
-			//double percent = mspass / totlen;
+			double percent = ((double)mspass / totlen) * 100;
 
-			std::stringstream progress;
-			progress << solo_voice << "|" << mspass << "|" << totlen << "\r\n";
+			if (percent == 12.5 || percent == 25 || percent == 50 || percent == 75 || percent == 100) {
 
-			std::cout << progress.str();
+				std::stringstream progress;
+				progress << "Voice " << std::setprecision(0) << std::setw(5) << solo_voice << ": " << std::fixed << std::setprecision(1) << percent << "% -- " << mspass_fmt << " of " << totlen_fmt << " seconds\r\n";
+
+				std::cout << progress.str();
+
+			}
 			
 			gme_err_t err = gme_play(gme, 1024, buffer);
 			if (err) break;
@@ -257,10 +289,10 @@ public:
 		{
 			int totlen = length + fade;
 
-			std::stringstream progress;
+			/*std::stringstream progress;
 			progress << solo_voice << "|" << totlen << "|" << totlen << "\r\n";
 
-			std::cout << progress.str();
+			std::cout << progress.str();*/
 		}
 
 		gme_delete(gme);
@@ -497,12 +529,14 @@ int _tmain(int argc, _TCHAR* argv[])
 	int argname = -1;
 	int argjson = -1;
 	int argsubsong = -1;
+	int argdisable_fx = -1;
+	int arginstrument_mode = -1;
 
 	json j;
 
 	max_thread_count = pfc::getOptimalWorkerThreadCount();
 
-	if (argc < 2 || argc > 3)
+	if (argc < 2)
 	{
 		fprintf(stderr, "Usage: multidumper <path> [subsong]\n");
 		return 1;
@@ -513,15 +547,39 @@ int _tmain(int argc, _TCHAR* argv[])
 		if (_tcsicmp(argv[i], _T("--json")) == 0)
 		{
 			argjson = i;
-			break;
+		}
+		else if (_tcsicmp(argv[i], _T("--nofx")) == 0)
+		{
+			argdisable_fx = i;
+		}
+		else if (_tcsicmp(argv[i], _T("--instruments")) == 0)
+		{
+			arginstrument_mode = i;
 		}
 	}
 
-	if (argjson == 1) argname = 2;
-	else argname = 1;
+	argname = 1;
+	argsubsong = argname + 1;
 
-	if (argjson > argname) argsubsong = argjson + 1;
-	else argsubsong = argname + 1;
+	while (argname == argjson ||
+		argname == argdisable_fx ||
+		argname == arginstrument_mode)
+		argname++;
+
+	while (argsubsong <= argname ||
+		   argsubsong == argjson ||
+		   argsubsong == argdisable_fx ||
+		   argsubsong == arginstrument_mode)
+		argsubsong++;
+
+	if (argname >= argc)
+	{
+		j["error"] = "No filename specified.";
+
+		std::cout << j;
+
+		return 1;
+	}
 
 	FILE * f = _tfopen(argv[argname], _T("rb"));
 	if (!f)
@@ -838,7 +896,12 @@ int _tmain(int argc, _TCHAR* argv[])
 			for (int i = 0; i < voice_count; ++i) fprintf(stdout, "\"%s\"%s", gme_voice_name(gme, i), i < voice_count-1 ? ", " : "");
 			fprintf(stdout, "]}");*/
 
-			int voice_count = gme_voice_count(gme);
+			int voice_count;
+			
+			if (arginstrument_mode > 0)
+				voice_count = 256;
+			else
+				voice_count = gme_voice_count(gme);
 
 
 			j["subsongCount"] = track_count;
@@ -870,9 +933,21 @@ int _tmain(int argc, _TCHAR* argv[])
 
 			std::vector<std::string> channels;
 
-			for (int i = 0; i < voice_count; ++i)
+			if (arginstrument_mode > 0)
 			{
-				channels.push_back(gme_voice_name(gme, i));
+				char temp[64];
+				for (int i = 0; i < 256; ++i)
+				{
+					snprintf(temp, 63, "Instrument %03d", i);
+					channels.push_back(temp);
+				}
+			}
+			else
+			{
+				for (int i = 0; i < voice_count; ++i)
+				{
+					channels.push_back(gme_voice_name(gme, i));
+				}
 			}
 
 			j["channels"] = channels;
@@ -882,7 +957,7 @@ int _tmain(int argc, _TCHAR* argv[])
 			return 0;
 		}
 
-		if (argc == 2)
+		if (argsubsong >= argc)
 		{
 			fprintf(stderr, "Song count: %d\n", track_count);
 			gme_delete(gme);
@@ -916,7 +991,12 @@ int _tmain(int argc, _TCHAR* argv[])
 
 		pfc::array_t<gme_thread*> threads;
 
-		int voice_count = gme_voice_count(gme);
+		int voice_count;
+		
+		if (arginstrument_mode > 0)
+			voice_count = 256;
+		else
+			voice_count = gme_voice_count(gme);
 
 		gme_delete(gme);
 
@@ -927,6 +1007,8 @@ int _tmain(int argc, _TCHAR* argv[])
 		for (int i = 0; i < voice_count; ++i)
 		{
 			threads[i]->setSampleRate(sample_rate);
+			threads[i]->enableFx(argdisable_fx <= 0);
+			threads[i]->enableInstrumentMode(arginstrument_mode > 0);
 			threads[i]->startVoice(i);
 		}
 		while (thread_count)
