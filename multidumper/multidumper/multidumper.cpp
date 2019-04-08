@@ -143,8 +143,14 @@ void write_be32(FILE *f, unsigned int v)
 class gme_thread : public pfc::thread
 {
 	unsigned int solo_voice;
+	unsigned int sample_rate;
 
 public:
+	void setSampleRate(unsigned int rate)
+	{
+		sample_rate = rate;
+	}
+
 	void startVoice(unsigned int voice)
 	{
 		solo_voice = voice;
@@ -163,7 +169,7 @@ public:
 
 		pfc::string8 name = base_name;
 
-		gme_open_data(song_buffer, size, &gme, 44100);
+		gme_open_data(song_buffer, size, &gme, sample_rate);
 
 		gme_track_info(gme, &info, track_number);
 
@@ -206,8 +212,8 @@ public:
 		write_le32(fw, 16);
 		write_le16(fw, 1); // PCM
 		write_le16(fw, 2); // stereo
-		write_le32(fw, 44100); // sample rate
-		write_le32(fw, 44100 * 2 * 2); // times stereo, 16 bits
+		write_le32(fw, sample_rate); // sample rate
+		write_le32(fw, sample_rate * 2 * 2); // times stereo, 16 bits
 		write_le16(fw, 2 * 2); // stereo, 16 bits
 		write_le16(fw, 16); // bits
 
@@ -803,8 +809,12 @@ int _tmain(int argc, _TCHAR* argv[])
 	else
 	{
 		gme_t * gme;
+		int sample_rate = 44100;
 
-		gme_err_t err = gme_open_data(song_buffer, size, &gme, 44100);
+		if (ext && (_tcsicmp(ext + 1, _T("spc")) == 0 || _tcsicmp(ext + 1, _T("sfm")) == 0))
+			sample_rate = 32000;
+
+		gme_err_t err = gme_open_data(song_buffer, size, &gme, sample_rate);
 
 
 		if (err)
@@ -916,6 +926,7 @@ int _tmain(int argc, _TCHAR* argv[])
 		}
 		for (int i = 0; i < voice_count; ++i)
 		{
+			threads[i]->setSampleRate(sample_rate);
 			threads[i]->startVoice(i);
 		}
 		while (thread_count)
