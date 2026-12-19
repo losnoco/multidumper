@@ -80,8 +80,11 @@ std::vector<std::filesystem::path> dump(const Song& song, const DumpOptions& opt
 
     detail::RenderContext context(options, output_dir, prefix, info.voices.size());
     const detail::Bytes bytes(impl.data);
-    if (info.format == Format::spu) return detail::spu_dump(bytes, info, context);
-    return detail::gme_dump(bytes, impl.extension, info, options.track, options.no_fx, context);
+    if (info.format == Format::spu) {
+        if (options.split == Split::samples) throw Error("Splitting by sample only works for SPC and SFM files.");
+        return detail::spu_dump(bytes, info, context);
+    }
+    return detail::gme_dump(bytes, impl.extension, info, options.track, options.no_fx, options.split, context);
 }
 
 const char* version()

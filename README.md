@@ -40,13 +40,20 @@ The binary is `build/release/multidumper`. Other presets: `debug`, and `asan`
 ## Command line
 
 ```
-multidumper <file> [track] [--json] [--no-fx] [-o DIR] [-j N] [--progress human|machine|none]
+multidumper <file> [track] [--json] [--split voices|samples] [--no-fx] [-o DIR] [-j N]
+            [--progress human|machine|none]
 ```
 
 - Without `track` or `--json`, prints the number of tracks.
 - `track` is zero-based. Each voice is written as `<song> - <voice>.wav`
   (SPU logs: `<song> - ch #N.wav`) next to the song, or into `-o DIR`.
-- `--json` prints `subsongCount`, `containerinfo`, `songs` and `channels`.
+- `--split samples` (or `--instruments`, its 1.x name) writes one file per
+  SPC/SFM sample instead: every note played with that sample, whichever voice
+  plays it, as `<song> - Sample XX.wav` (XX is the sample's SRCN in hex). A
+  quick first pass finds the samples the track uses, so there's no file for
+  unused ones.
+- `--json` prints `subsongCount`, `containerinfo`, `songs`, `channels` and
+  `canSplitSamples`.
 - `--no-fx` turns off SPC echo. SPU logs always render with reverb off.
 - `-j N` caps how many voices render at once (default: one per CPU core).
 - `--progress machine` prints `voice|position_ms|total_ms` lines on stdout,
@@ -66,7 +73,9 @@ const multidumper::SongInfo& info = song.info(); // tracks, voices, system, samp
 
 multidumper::DumpOptions options;
 options.track = 2;
-options.on_progress = [](const multidumper::ProgressEvent& e) { /* e.voice, e.position_ms, e.finished, e.file */ };
+options.split = multidumper::Split::samples; // SPC/SFM; see info.can_split_samples
+options.on_start = [](const std::vector<std::string>& lanes) { /* one output file per lane, in order */ };
+options.on_progress = [](const multidumper::ProgressEvent& e) { /* e.lane, e.position_ms, e.finished, e.file */ };
 options.stop = stop_source.get_token(); // optional; dump() then throws multidumper::Cancelled
 std::vector<std::filesystem::path> files = multidumper::dump(song, options);
 ```
@@ -81,9 +90,9 @@ files it didn't finish.
   project. The dead Bitbucket submodules, foobar2000's `pfc` and the vendored
   zlib are gone.
 - Split into a library and a CLI.
-- `--instruments` (one file per SPC sample) is gone: it relied on
-  `gme_solo_instrument`, which only existed in a Game_Music_Emu fork that is
-  no longer available.
+- `--instruments` is now `--split samples`, reimplemented in the vendored SNES
+  DSP since the Game_Music_Emu fork it used is gone. It writes only the
+  samples the track uses (named by hex SRCN) instead of 256 files.
 - `--nofx` is now `--no-fx`, and now uses `gme_disable_echo`.
 - Old-format SPU logs with a tick rate other than 44,100 now render at their
   full length (1.x treated ticks as samples).

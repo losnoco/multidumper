@@ -5,6 +5,7 @@
 #define SPC_DSP_H
 
 #include "../../gme/blargg_common.h"
+#include <string.h> // multidumper: memset
 
 extern "C" { typedef void (*dsp_copy_func_t)( unsigned char** io, void* state, size_t ); }
 
@@ -52,6 +53,16 @@ public:
 	// Reduces emulation accuracy.
 	enum { voice_count = 8 };
 	void mute_voices( int mask );
+
+	// multidumper: per-sample soloing. Each voice remembers the source
+	// number (SRCN) it was keyed on with; with a solo sample set, voices
+	// playing any other sample are silenced (dry and echo). -1 turns it off.
+	enum { srcn_count = 256 };
+	void solo_sample( int srcn );
+	// Which source numbers have been keyed on since the last clear.
+	uint8_t const* samples_used() const;
+	void clear_samples_used();
+	void attribute_sounding_voices();
 
 // State
 	
@@ -120,6 +131,7 @@ public:
 		int env;                // current envelope level
 		int hidden_env;         // used by GAIN mode 7, very obscure quirk
 		uint8_t t_envx_out;
+		int srcn;               // multidumper: sample this voice was keyed on with
 	};
 //private:
 	enum { brr_block_size = 9 };
@@ -193,6 +205,9 @@ public:
 		sample_t* out_begin;
 
 		int max_level[voice_count][2];
+
+		int solo_sample;                    // multidumper: -1 = off
+		uint8_t sample_used [srcn_count]; // multidumper
 	};
 	state_t m;
 	
@@ -289,6 +304,10 @@ inline void SPC_DSP::write( int addr, int data )
 }
 
 inline void SPC_DSP::mute_voices( int mask ) { m.mute_mask = mask; }
+
+inline void SPC_DSP::solo_sample( int srcn ) { m.solo_sample = srcn; }
+inline uint8_t const* SPC_DSP::samples_used() const { return m.sample_used; }
+inline void SPC_DSP::clear_samples_used() { memset( m.sample_used, 0, sizeof m.sample_used ); }
 
 inline void SPC_DSP::disable_surround( bool disable )
 {

@@ -10,6 +10,7 @@
 //     for (const auto& voice : song.info().voices) ...
 //     multidumper::DumpOptions options;
 //     options.track = 0;
+//     options.split = multidumper::Split::samples; // SPC/SFM only
 //     options.on_progress = [](const multidumper::ProgressEvent& e) { ... };
 //     auto files = multidumper::dump(song, options);
 
@@ -56,12 +57,19 @@ struct TrackInfo {
     std::string comment;
 };
 
+// What dump() writes one file for.
+enum class Split {
+    voices,  // each sound channel, with the others muted
+    samples, // each SPC/SFM sample (SRCN), wherever it plays; only the samples the track uses
+};
+
 struct SongInfo {
     Format format = Format::gme;
     ContainerInfo container;
     std::vector<TrackInfo> tracks; // never empty
     std::vector<std::string> voices;
-    int sample_rate = 44100; // of the WAV files dump() writes
+    int sample_rate = 44100;   // of the WAV files dump() writes
+    bool can_split_samples = false; // Split::samples works (SPC and SFM)
 };
 
 // A loaded, decompressed and identified song. Cheap to copy; immutable.
@@ -91,7 +99,7 @@ private:
 };
 
 struct ProgressEvent {
-    std::size_t voice = 0;
+    std::size_t lane = 0;       // index into the names on_start received
     std::uint64_t position_ms = 0;
     std::uint64_t total_ms = 0;
     bool finished = false;      // the voice's file is complete
@@ -99,31 +107,38 @@ struct ProgressEvent {
 };
 
 // Called from dump()'s worker threads, but never by two threads at once.
-// Updates come at most every 0.1% of a voice.
+// Updates come at most every 0.1% of a lane.
 using ProgressCallback = std::function<void(const ProgressEvent&)>;
+
+// Called on the calling thread, once, before rendering starts, with the name
+// of every lane (output file) in order. With Split::samples this comes after
+// a quick pass over the track to find which samples it uses.
+using StartCallback = std::function<void(const std::vector<std::string>& lanes)>;
 
 struct DumpOptions {
     int track = 0; // zero-based; SPU logs have one track
+    Split split = Split::voices;
 
     // Where to write; empty means the song's own folder (or the current
     // folder for from_memory()).
     std::filesystem::path output_dir;
 
-    // File names are prefix + voice name + ".wav". Empty means
+    // File names are prefix + lane name + ".wav". Empty means
     // "<song name without extension> - ".
     std::string file_prefix;
 
     unsigned threads = 0; // 0 = one per CPU core
     bool no_fx = false;   // disable echo (SPC only; SPU logs always render without reverb)
 
+    StartCallback on_start;
     ProgressCallback on_progress;
 
     // Request a stop to cancel; dump() deletes unfinished files and throws Cancelled.
     std::stop_token stop;
 };
 
-// Renders each voice of one track to its own WAV file and returns the paths
-// in voice order.
+// Renders each lane (voice or sample) of one track to its own WAV file and
+// returns the paths in lane order.
 std::vector<std::filesystem::path> dump(const Song& song, const DumpOptions& options);
 
 const char* version();

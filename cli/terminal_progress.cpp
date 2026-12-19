@@ -22,25 +22,28 @@ std::string to_utf8(const std::filesystem::path& p)
 
 } // namespace
 
-TerminalProgress::TerminalProgress(ProgressMode mode, std::size_t voices)
-    : mode_(mode), interactive_(MD_ISATTY(stderr) != 0), fractions_(voices, 0.0), last_percent_(voices, -1)
+TerminalProgress::TerminalProgress(ProgressMode mode) : mode_(mode), interactive_(MD_ISATTY(stderr) != 0) {}
+
+void TerminalProgress::start(std::size_t lanes)
 {
+    fractions_.assign(lanes, 0.0);
+    last_percent_.assign(lanes, -1);
 }
 
 void TerminalProgress::handle(const multidumper::ProgressEvent& e)
 {
-    if (mode_ == ProgressMode::none || e.voice >= fractions_.size()) return;
+    if (mode_ == ProgressMode::none || e.lane >= fractions_.size()) return;
 
-    fractions_[e.voice] = e.finished || e.total_ms == 0
+    fractions_[e.lane] = e.finished || e.total_ms == 0
         ? 1.0
         : std::min(1.0, static_cast<double>(e.position_ms) / static_cast<double>(e.total_ms));
 
     if (mode_ == ProgressMode::machine) {
         // One line per voice per whole percent is plenty for a parser.
-        const int percent = static_cast<int>(fractions_[e.voice] * 100.0);
-        if (!e.finished && percent == last_percent_[e.voice]) return;
-        last_percent_[e.voice] = percent;
-        std::printf("%zu|%llu|%llu\n", e.voice, static_cast<unsigned long long>(e.position_ms),
+        const int percent = static_cast<int>(fractions_[e.lane] * 100.0);
+        if (percent == last_percent_[e.lane]) return;
+        last_percent_[e.lane] = percent;
+        std::printf("%zu|%llu|%llu\n", e.lane, static_cast<unsigned long long>(e.position_ms),
             static_cast<unsigned long long>(e.total_ms));
         std::fflush(stdout);
         return;
@@ -75,7 +78,7 @@ void TerminalProgress::draw_overall()
     if (tenths == last_tenths_) return;
     last_tenths_ = tenths;
 
-    std::fprintf(stderr, "\r\x1b[KRendering: %5.1f%% (%zu of %zu voices done)", tenths / 10.0, finished,
+    std::fprintf(stderr, "\r\x1b[KRendering: %5.1f%% (%zu of %zu files done)", tenths / 10.0, finished,
         fractions_.size());
     std::fflush(stderr);
 }

@@ -15,7 +15,9 @@ enum class ProgressMode {
 // never calls handle() from two threads at once.
 class TerminalProgress {
 public:
-    TerminalProgress(ProgressMode mode, std::size_t voices);
+    explicit TerminalProgress(ProgressMode mode);
+
+    void start(std::size_t lanes);
 
     void handle(const multidumper::ProgressEvent& event);
     void finish();

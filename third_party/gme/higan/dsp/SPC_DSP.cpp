@@ -794,6 +794,10 @@ VOICE_CLOCK( V3c )
 		// Get ready to start BRR decoding on next sample
 		if ( v->kon_delay == 5 )
 		{
+			// multidumper: remember which sample this note plays
+			v->srcn = VREG(v->regs,srcn);
+			m.sample_used [v->srcn] = 1;
+
 			v->brr_addr    = m.t_brr_next_addr;
 			v->brr_offset  = 1;
 			v->buf_pos     = 0;
@@ -893,6 +897,10 @@ inline void SPC_DSP::voice_output( voice_t const* v, int ch )
 
 	// FIX: audibly mute, rather than do it in a way the SPC code can easily detect
 	if ( m.mute_mask & ( 1 << ( v - m.voices ) ) )
+		amp = 0;
+
+	// multidumper: per-sample soloing
+	if ( m.solo_sample >= 0 && v->srcn != m.solo_sample )
 		amp = 0;
 
 	// Add to output total
@@ -1225,6 +1233,8 @@ void SPC_DSP::init( void* ram_64k )
 {
 	m.ram = (uint8_t*) ram_64k;
 	mute_voices( 0 );
+	solo_sample( -1 );        // multidumper
+	clear_samples_used();     // multidumper
 	disable_surround( false );
 	interpolation_level( 0 );
 	set_output( 0, 0 );
@@ -1286,6 +1296,20 @@ void SPC_DSP::load( uint8_t const regs [register_count] )
 }
 
 void SPC_DSP::reset() { load( initial_regs ); }
+
+// multidumper: call after loading a state (SPC or SFM). Notes already
+// sounding have no key-on to record, so attribute them to the sample their
+// SRCN register names.
+void SPC_DSP::attribute_sounding_voices()
+{
+	for ( int i = 0; i < voice_count; i++ )
+	{
+		voice_t* v = &m.voices [i];
+		v->srcn = VREG(v->regs,srcn);
+		if ( v->env || VREG(v->regs,envx) )
+			m.sample_used [v->srcn] = 1;
+	}
+}
 
 
 //// State save/load

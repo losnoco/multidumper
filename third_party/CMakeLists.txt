@@ -18,13 +18,15 @@ list(APPEND gme_sources
 
 add_library(gme STATIC ${gme_sources})
 target_include_directories(gme SYSTEM PUBLIC gme/gme)
-target_compile_definitions(gme PRIVATE HAVE_STDINT_H HAVE_ZLIB_H VGM_YM2612_NUKED)
+# PUBLIC: libmultidumper includes GME's internal headers (Spc_Emu.h), whose
+# layout depends on these.
+target_compile_definitions(gme PUBLIC HAVE_STDINT_H HAVE_ZLIB_H VGM_YM2612_NUKED)
 if(CMAKE_CXX_BYTE_ORDER STREQUAL "BIG_ENDIAN")
-    target_compile_definitions(gme PRIVATE BLARGG_BIG_ENDIAN=1)
+    target_compile_definitions(gme PUBLIC BLARGG_BIG_ENDIAN=1)
 else()
-    target_compile_definitions(gme PRIVATE BLARGG_LITTLE_ENDIAN=1)
+    target_compile_definitions(gme PUBLIC BLARGG_LITTLE_ENDIAN=1)
 endif()
-target_link_libraries(gme PRIVATE ZLIB::ZLIB)
+target_link_libraries(gme PUBLIC ZLIB::ZLIB)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     # Upstream relies on wrapping signed arithmetic.
     target_compile_options(gme PRIVATE -fwrapv -w)

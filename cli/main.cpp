@@ -36,6 +36,7 @@ nlohmann::json to_json(const multidumper::SongInfo& info)
             }},
         {"songs", songs},
         {"channels", info.voices},
+        {"canSplitSamples", info.can_split_samples},
     };
 }
 
@@ -51,6 +52,8 @@ int main(int argc, char** argv)
     std::optional<int> track;
     bool json = false;
     bool no_fx = false;
+    multidumper::Split split = multidumper::Split::voices;
+    bool instruments = false;
     std::string output_dir;
     unsigned jobs = 0;
     ProgressMode progress_mode = ProgressMode::human;
@@ -58,6 +61,13 @@ int main(int argc, char** argv)
     app.add_option("file", file, "Song to split")->required();
     app.add_option("track", track, "Zero-based track to dump; omit to print the track count");
     app.add_flag("--json", json, "Print song information as JSON and exit");
+    app.add_option("--split", split,
+           "One file per: voices (each sound channel) or samples (each SPC/SFM sample, wherever it plays)")
+        ->transform(CLI::CheckedTransformer(
+            std::map<std::string, multidumper::Split>{
+                {"voices", multidumper::Split::voices}, {"samples", multidumper::Split::samples}},
+            CLI::ignore_case));
+    app.add_flag("--instruments", instruments, "Same as --split samples (the 1.x name)");
     app.add_flag("--no-fx", no_fx, "Disable echo (SPC)");
     app.add_option("-o,--output-dir", output_dir, "Folder for the WAV files (default: the song's folder)");
     app.add_option("-j,--jobs", jobs, "Voices to render at once (default: one per CPU core)")
@@ -85,12 +95,14 @@ int main(int argc, char** argv)
             return 0;
         }
 
-        TerminalProgress progress(progress_mode, info.voices.size());
+        TerminalProgress progress(progress_mode);
         multidumper::DumpOptions options;
         options.track = *track;
+        options.split = instruments ? multidumper::Split::samples : split;
         options.output_dir = from_utf8(output_dir);
         options.threads = jobs;
         options.no_fx = no_fx;
+        options.on_start = [&](const std::vector<std::string>& lanes) { progress.start(lanes.size()); };
         options.on_progress = [&](const multidumper::ProgressEvent& e) { progress.handle(e); };
 
         multidumper::dump(song, options);
