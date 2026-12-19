@@ -88,8 +88,8 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
-      # For this runner's platform only: a portable publish carries Skia and
-      # HarfBuzz for every platform .NET knows, over 500 MB.
+      # Self-contained, for this runner's platform only: a portable publish
+      # carries Skia and HarfBuzz for every platform .NET knows, over 500 MB.
       - name: Build the GUI
         shell: bash
         run: |
@@ -102,18 +102,44 @@ jobs:
               ARM64) arch=arm64 ;;
               *) arch=x64 ;;
           esac
-          dotnet publish gui/Multidumper.Gui -c Release -r "$os-$arch" --self-contained false \
-              -o build/gui -p:BuildMultidumperNative=false
+          dotnet publish gui/Multidumper.Gui -c Release -r "$os-$arch" --self-contained \
+              -o build/gui -p:BuildMultidumperNative=false -p:DebugType=none
 
       - name: Check the GUI ships the native library
         shell: bash
         run: ls build/gui | grep -E '^(lib)?multidumper-native\.(dll|dylib|so)$'
 
-      - name: Upload the GUI
+      # Windows and Linux: the GUI with the CLI in cli/ (on Windows the two
+      # would otherwise be the same file, Multidumper.exe). The release job
+      # below publishes these for each commit to main; macOS has its app.
+      - name: Package for release
+        if: runner.os != 'macOS'
+        shell: bash
+        run: |
+          os=$(echo "${{ runner.os }}" | tr '[:upper:]' '[:lower:]')
+          arch=$(echo "${{ runner.arch }}" | tr '[:upper:]' '[:lower:]')
+          name="multidumper-${GITHUB_SHA::7}-$os-$arch"
+          mkdir -p "build/dist/$name/cli"
+          cp -R build/gui/. "build/dist/$name/"
+          for exe in build/release/multidumper build/release/multidumper.exe; do
+              [[ -f "$exe" ]] && cp "$exe" "build/dist/$name/cli/"
+          done
+          cd build/dist
+          if [[ "$os" == windows ]]; then
+              cmake -E tar cf "$name.zip" --format=zip "$name"
+          else
+              tar czf "$name.tar.gz" "$name"
+          fi
+          ls -la
+
+      - name: Upload the release package
+        if: runner.os != 'macOS'
         uses: actions/upload-artifact@v4
         with:
-          name: multidumper-gui-${{ runner.os }}
-          path: build/gui
+          name: release-${{ runner.os }}
+          path: |
+            build/dist/*.zip
+            build/dist/*.tar.gz
           if-no-files-found: error
 
       # The macOS app, for both architectures. CI signs it ad hoc: these
@@ -141,3 +167,44 @@ jobs:
             build/release/multidumper
             build/release/multidumper.exe
           if-no-files-found: error
+
+  # A prerelease for each commit to main, tagged build-<short hash>, with the
+  # Windows and Linux packages. Only after every platform built.
+  release:
+    name: Release
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, ubuntu-26.04]
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Name the release
+        id: tag
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: build-${{ steps.tag.outputs.short }}
+          target_commitish: ${{ github.sha }}
+          name: Build ${{ steps.tag.outputs.short }}
+          prerelease: true
+          make_latest: false
+          body: |
+            Automatic build of ${{ github.sha }} for Windows and Linux (x64): the
+            desktop app, self-contained so no .NET install is needed, with the
+            command-line tool in `cli/`.
+
+            macOS: see the signed downloads in the README.
+          files: |
+            dist/*.zip
+            dist/*.tar.gz
+          fail_on_unmatched_files: true
