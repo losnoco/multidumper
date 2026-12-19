@@ -1,0 +1,92 @@
+# multidumper
+
+Splits a chiptune into one WAV file per voice: one file per sound channel,
+each with only that channel audible.
+
+Supported input:
+
+- Every Game_Music_Emu format: AY, GBS, GYM, HES, KSS, NSF, NSFE, SAP, SPC,
+  SFM, VGM and VGZ.
+- PlayStation SPU logs (`.spu`), in both the old fixed-entry format and the
+  newer event format.
+- Any of these gzip-compressed, even more than once (`song.vgm.gz`).
+
+SPC and SFM render at the SNES's native 32 kHz; everything else at 44.1 kHz.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `include/multidumper/multidumper.hpp` | Public API of **libmultidumper** |
+| `lib/` | The library: loading and gunzipping, format detection, the GME and SPU renderers, WAV output, parallel rendering |
+| `cli/` | The `multidumper` command-line tool, a thin front end over the library |
+| `third_party/` | Vendored Game_Music_Emu and Highly Experimental (SPU); see `third_party/README.md` |
+| `MultidumperGUI/` | The old .NET Windows GUI. It drives the CLI from before 2.0 and hasn't been updated yet |
+
+## Building
+
+Requires CMake 3.24+ and a C++20 compiler (Clang 16+, GCC 12+, MSVC 2022).
+zlib comes from the system when one is installed; otherwise it's downloaded,
+along with nlohmann/json and CLI11.
+
+```bash
+cmake --preset default
+cmake --build --preset default
+```
+
+The binary is `build/release/multidumper`. Other presets: `debug`, and `asan`
+(AddressSanitizer + UndefinedBehaviorSanitizer; not on Windows).
+
+## Command line
+
+```
+multidumper <file> [track] [--json] [--no-fx] [-o DIR] [-j N] [--progress human|machine|none]
+```
+
+- Without `track` or `--json`, prints the number of tracks.
+- `track` is zero-based. Each voice is written as `<song> - <voice>.wav`
+  (SPU logs: `<song> - ch #N.wav`) next to the song, or into `-o DIR`.
+- `--json` prints `subsongCount`, `containerinfo`, `songs` and `channels`.
+- `--no-fx` turns off SPC echo. SPU logs always render with reverb off.
+- `-j N` caps how many voices render at once (default: one per CPU core).
+- `--progress machine` prints `voice|position_ms|total_ms` lines on stdout,
+  for front ends.
+
+Errors go to stderr (as `{"error": ...}` with `--json`), with exit code 1.
+
+## Library
+
+Link `multidumper::multidumper` from CMake (`add_subdirectory` this repo).
+
+```cpp
+#include <multidumper/multidumper.hpp>
+
+auto song = multidumper::Song::open("song.nsf");
+const multidumper::SongInfo& info = song.info(); // tracks, voices, system, sample rate
+
+multidumper::DumpOptions options;
+options.track = 2;
+options.on_progress = [](const multidumper::ProgressEvent& e) { /* e.voice, e.position_ms, e.finished, e.file */ };
+options.stop = stop_source.get_token(); // optional; dump() then throws multidumper::Cancelled
+std::vector<std::filesystem::path> files = multidumper::dump(song, options);
+```
+
+`on_progress` runs on worker threads, but never on two at once. Every failure
+is a `multidumper::Error`. When `dump()` fails or is cancelled, it deletes the
+files it didn't finish.
+
+## Changes from 1.x
+
+- Cross-platform CMake build replacing the Visual Studio 2017 / Windows XP
+  project. The dead Bitbucket submodules, foobar2000's `pfc` and the vendored
+  zlib are gone.
+- Split into a library and a CLI.
+- `--instruments` (one file per SPC sample) is gone: it relied on
+  `gme_solo_instrument`, which only existed in a Game_Music_Emu fork that is
+  no longer available.
+- `--nofx` is now `--no-fx`, and now uses `gme_disable_echo`.
+- Old-format SPU logs with a tick rate other than 44,100 now render at their
+  full length (1.x treated ticks as samples).
+- Truncated or malformed input now fails with an error rather than reading
+  out of bounds. Voices above 31 are muted correctly. Unwritable output is
+  reported instead of crashing.
