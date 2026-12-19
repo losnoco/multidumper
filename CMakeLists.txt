@@ -1,0 +1,92 @@
+cmake_minimum_required(VERSION 3.24)
+
+project(multidumper
+    VERSION 2.0.0
+    DESCRIPTION "Split chiptunes into one WAV file per voice"
+    LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_C_STANDARD 99)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+include(FetchContent)
+
+# --- zlib: use the system copy, fetch one where there is none (Windows) -----
+
+find_package(ZLIB QUIET)
+if(NOT ZLIB_FOUND)
+    message(STATUS "System zlib not found; fetching zlib 1.3.1")
+    set(ZLIB_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(zlib
+        URL https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz
+        URL_HASH SHA256=9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23
+        EXCLUDE_FROM_ALL)
+    FetchContent_MakeAvailable(zlib)
+    target_include_directories(zlibstatic INTERFACE ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
+    add_library(ZLIB::ZLIB ALIAS zlibstatic)
+endif()
+
+# --- Header-only dependencies ---------------------------------------------
+
+FetchContent_Declare(nlohmann_json
+    URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+    URL_HASH SHA256=d6c65aca6b1ed68e7a182f4757257b107ae403032760ed6ef121c9d55e81757d
+    EXCLUDE_FROM_ALL)
+FetchContent_Declare(cli11
+    URL https://github.com/CLIUtils/CLI11/archive/refs/tags/v2.5.0.tar.gz
+    URL_HASH SHA256=17e02b4cddc2fa348e5dbdbb582c59a3486fa2b2433e70a0c3bacb871334fd55
+    EXCLUDE_FROM_ALL)
+set(CLI11_PRECOMPILED OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(nlohmann_json cli11)
+
+# --- Vendored emulators ------------------------------------------------------
+
+add_subdirectory(third_party)
+
+# --- libmultidumper: everything but the command line ----------------------
+
+add_library(libmultidumper STATIC
+    lib/input.cpp
+    lib/wav_writer.cpp
+    lib/spu_log.cpp
+    lib/gme_backend.cpp
+    lib/spu_backend.cpp
+    lib/song.cpp)
+set_target_properties(libmultidumper PROPERTIES PREFIX "")
+add_library(multidumper::multidumper ALIAS libmultidumper)
+target_include_directories(libmultidumper
+    PUBLIC include
+    PRIVATE lib)
+target_compile_definitions(libmultidumper PRIVATE MULTIDUMPER_VERSION="${PROJECT_VERSION}")
+target_link_libraries(libmultidumper PRIVATE gme highly_experimental ZLIB::ZLIB)
+
+# --- multidumper CLI ---------------------------------------------------------
+
+add_executable(multidumper
+    cli/main.cpp
+    cli/terminal_progress.cpp)
+if(WIN32)
+    # Makes argv and narrow file APIs UTF-8 (Windows 10 1903 and later).
+    target_sources(multidumper PRIVATE cli/multidumper.manifest)
+endif()
+target_link_libraries(multidumper PRIVATE
+    libmultidumper
+    nlohmann_json::nlohmann_json
+    CLI11::CLI11)
+
+foreach(target libmultidumper multidumper)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    endif()
+endforeach()
+
+install(TARGETS multidumper RUNTIME DESTINATION bin)
+install(TARGETS libmultidumper ARCHIVE DESTINATION lib)
+install(DIRECTORY include/ DESTINATION include)

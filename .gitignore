@@ -275,3 +275,5 @@ __pycache__/
 # tools/
 
 Output/
+# CMake builds
+build/
