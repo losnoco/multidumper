@@ -14,6 +14,8 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
+option(MULTIDUMPER_WARNINGS_AS_ERRORS "Fail the build on warnings in multidumper's own code" OFF)
+
 include(FetchContent)
 
 # --- zlib: use the system copy, fetch one where there is none (Windows) -----
@@ -85,6 +87,8 @@ foreach(target libmultidumper multidumper)
     else()
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
     endif()
+    # Only our targets: the vendored and fetched code isn't ours to fix.
+    set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR ${MULTIDUMPER_WARNINGS_AS_ERRORS})
 endforeach()
 
 install(TARGETS multidumper RUNTIME DESTINATION bin)

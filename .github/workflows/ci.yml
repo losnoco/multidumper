@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    # Our self-hosted runners, except for a pull request from a fork: the
+    # repository is public, and code nobody here has read yet doesn't get to
+    # run on our own machines. It runs on the GitHub image in `hosted` instead.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && matrix.hosted || matrix.os }}
+    # A clean build takes a few minutes; a wedged runner should fail, not idle
+    # for GitHub's default six hours.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: [self-hosted, macOS]
+            hosted: macos-15
+          # `ubuntu-26.04` rather than the bare `Linux` label, which other
+          # runners in the organization also carry.
+          - name: Linux
+            os: [self-hosted, ubuntu-26.04]
+            hosted: ubuntu-24.04
+          - name: Windows
+            os: [self-hosted, Windows]
+            hosted: windows-2022
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # A known CMake and Ninja in the runner's tool cache, whatever the
+      # machine has installed (the macOS runner is set up for Xcode only).
+      - name: Set up CMake and Ninja
+        uses: lukka/get-cmake@v4.5.1
+
+      # Ninja doesn't activate the MSVC environment itself, and the runner's
+      # Build Tools put nothing on PATH until something does.
+      - name: Activate MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure
+        run: >
+          cmake --preset default -G Ninja
+          -D MULTIDUMPER_WARNINGS_AS_ERRORS=ON
+
+      - name: Build
+        run: cmake --build --preset default
+
+      - name: Smoke-test the CLI
+        shell: bash
+        run: |
+          set -u
+          exe=build/release/multidumper
+          "$exe" --version
+          "$exe" --help > /dev/null
+
+          # A missing file must fail cleanly, in both output modes.
+          if "$exe" no-such-file.spc 2> err.txt; then
+              echo "::error::a missing file didn't fail"; exit 1
+          fi
+          grep -q "Unable to open file" err.txt
+          if "$exe" no-such-file.spc --json 2> err.json; then
+              echo "::error::a missing file didn't fail with --json"; exit 1
+          fi
+          grep -q '"error"' err.json
+
+      - name: Upload the CLI
+        uses: actions/upload-artifact@v4
+        with:
+          name: multidumper-${{ runner.os }}
+          path: |
+            build/release/multidumper
+            build/release/multidumper.exe
+          if-no-files-found: error
