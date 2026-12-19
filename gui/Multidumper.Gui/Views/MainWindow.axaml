@@ -1,0 +1,153 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Multidumper.Gui.ViewModels"
+        x:Class="Multidumper.Gui.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="{Binding FileName, StringFormat='multidumper — {0}', TargetNullValue='multidumper', FallbackValue='multidumper'}"
+        Width="1040" Height="680" MinWidth="760" MinHeight="520"
+        DragDrop.AllowDrop="True">
+
+  <Grid RowDefinitions="Auto,*,Auto">
+
+    <!-- Header: the open song -->
+    <Border Grid.Row="0" BorderBrush="{DynamicResource LSBorderBrush}" BorderThickness="0,0,0,1"
+            Padding="24,16">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Classes="LSLabel" Margin="0" Text="SONG" />
+          <TextBlock Text="{Binding FileName}" IsVisible="{Binding HasSong}"
+                     FontSize="{StaticResource LSFontSubheading}" FontWeight="SemiBold"
+                     TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding FilePath}" IsVisible="{Binding HasSong}" Classes="LSMuted LSTechnical"
+                     TextTrimming="PrefixCharacterEllipsis" />
+          <TextBlock IsVisible="{Binding !HasSong}" Classes="LSMuted"
+                     Text="No song open. Drop a file here, or choose Open." />
+        </StackPanel>
+        <Button Grid.Column="1" Content="Open…" Command="{Binding OpenCommand}" HotKey="Ctrl+O"
+                VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <!-- Body -->
+    <Grid Grid.Row="1" ColumnDefinitions="5*,24,6*" Margin="24,20">
+
+      <!-- Left: song information and tracks -->
+      <Grid RowDefinitions="Auto,Auto,*" IsVisible="{Binding HasSong}">
+        <StackPanel Grid.Row="0" Spacing="4" Classes="LSEnter">
+          <TextBlock Classes="LSHeading" Text="{Binding Game}" />
+          <TextBlock Classes="LSMuted" Text="{Binding SystemName}" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" Margin="0,12,0,20"
+              ColumnSpacing="16" RowSpacing="4">
+          <TextBlock Grid.Row="0" Grid.Column="0" Classes="LSMuted LSTechnical" Text="Dumper" />
+          <TextBlock Grid.Row="0" Grid.Column="1" Classes="LSTechnical" Text="{Binding DumperName}"
+                     TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Row="1" Grid.Column="0" Classes="LSMuted LSTechnical" Text="Copyright" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Classes="LSTechnical" Text="{Binding Copyright}"
+                     TextTrimming="CharacterEllipsis" />
+        </Grid>
+
+        <DockPanel Grid.Row="2">
+          <TextBlock DockPanel.Dock="Top" Classes="LSLabel" Text="TRACKS" />
+          <ListBox Classes="LSList" ItemsSource="{Binding Tracks}" SelectedItem="{Binding SelectedTrack}"
+                   IsEnabled="{Binding IsIdle}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:TrackViewModel">
+                <Grid ColumnDefinitions="32,*">
+                  <TextBlock Classes="LSMuted LSTechnical" Text="{Binding Number}" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Author}" IsVisible="{Binding HasAuthor}"
+                               Classes="LSMuted LSTechnical" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Grid>
+
+      <!-- Right: output options and lanes -->
+      <Grid Grid.Column="2" RowDefinitions="Auto,*" IsVisible="{Binding HasSong}">
+        <Border Grid.Row="0" Classes="LSCard" Margin="0,0,0,20">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="LSLabel" Margin="0" Text="OUTPUT" />
+
+            <StackPanel Orientation="Horizontal" Spacing="16" IsEnabled="{Binding IsIdle}">
+              <RadioButton GroupName="Split" Content="One file per voice" IsChecked="{Binding SplitByVoice}" />
+              <RadioButton GroupName="Split" Content="One file per sample" IsChecked="{Binding SplitBySample}"
+                           IsEnabled="{Binding CanSplitSamples}"
+                           ToolTip.Tip="Every note played with a sample, whichever voice plays it (SPC and SFM)." />
+            </StackPanel>
+
+            <CheckBox Content="Turn off echo" IsChecked="{Binding NoFx}" IsVisible="{Binding CanSplitSamples}"
+                      IsEnabled="{Binding IsIdle}" />
+
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+              <TextBlock Classes="LSMuted" Text="Save to" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Text="{Binding OutputFolderText}" VerticalAlignment="Center"
+                         TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding OutputFolderText}" />
+              <Button Grid.Column="2" Classes="LSGhost" Content="Use song folder"
+                      Command="{Binding UseSongFolderCommand}" IsVisible="{Binding HasCustomOutputFolder}" />
+              <Button Grid.Column="3" Content="Choose…" Command="{Binding ChooseOutputFolderCommand}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <DockPanel Grid.Row="1">
+          <TextBlock DockPanel.Dock="Top" Classes="LSLabel" Text="{Binding LanesTitle}" />
+          <Panel>
+            <ListBox Classes="LSList" ItemsSource="{Binding Lanes}" SelectionMode="Single">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:LaneViewModel">
+                  <Grid ColumnDefinitions="32,*,140,44" ColumnSpacing="8">
+                    <TextBlock Classes="LSMuted LSTechnical" Text="{Binding Number}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                    <ProgressBar Grid.Column="2" Value="{Binding Progress}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Classes="LSMuted LSTechnical" Text="{Binding PercentText}"
+                               HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock IsVisible="{Binding ShowLanesPlaceholder}" Classes="LSMuted" TextWrapping="Wrap"
+                       Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                       Text="The samples this track uses are found when the dump starts." />
+          </Panel>
+        </DockPanel>
+      </Grid>
+
+      <!-- Nothing open yet -->
+      <StackPanel Grid.ColumnSpan="3" IsVisible="{Binding !HasSong}" Spacing="8"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Classes="LSEnter">
+        <TextBlock Classes="LSLabel" Text="MULTIDUMPER" HorizontalAlignment="Center" />
+        <TextBlock Classes="LSHeading" Text="Split a chiptune into one file per voice" TextAlignment="Center" />
+        <TextBlock Classes="LSMuted" TextWrapping="Wrap" TextAlignment="Center"
+                   Text="AY, GBS, GYM, HES, KSS, NSF, NSFE, SAP, SPC, SFM, VGM, VGZ and PlayStation SPU logs, gzipped or not." />
+      </StackPanel>
+    </Grid>
+
+    <!-- Footer: status, progress, actions -->
+    <Border Grid.Row="2" BorderBrush="{DynamicResource LSBorderBrush}" BorderThickness="0,1,0,0"
+            Background="{DynamicResource LSSurfaceBrush}" Padding="24,14">
+      <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="16" RowSpacing="10">
+        <StackPanel Grid.Column="0" Spacing="6" VerticalAlignment="Center">
+          <Border Classes="LSNote LSError" IsVisible="{Binding HasError}">
+            <SelectableTextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+          </Border>
+          <TextBlock Text="{Binding Status}" Classes="LSMuted" TextTrimming="CharacterEllipsis" />
+          <ProgressBar Value="{Binding OverallProgress}" IsVisible="{Binding IsDumping}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="LSGhost" Content="Show files" Command="{Binding ShowFilesCommand}"
+                  IsVisible="{Binding LastOutputFile, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Button Content="Stop" Command="{Binding CancelCommand}" IsVisible="{Binding IsDumping}" />
+          <Button Classes="LSPrimary" Content="Dump" Command="{Binding DumpCommand}" HotKey="Ctrl+D"
+                  MinWidth="96" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

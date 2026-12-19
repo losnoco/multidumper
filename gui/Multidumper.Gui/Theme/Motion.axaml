@@ -1,0 +1,53 @@
+<!--
+  LoSnoCo motion: 160 ms for interaction, 420 ms for entrances, ease-out
+  (0.2, 0.8, 0.2, 1). App.axaml.cs adds these styles only when the system
+  doesn't ask for reduced motion.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.16">
+          <BrushTransition.Easing><SplineEasing X1="0.2" Y1="0.8" X2="0.2" Y2="1" /></BrushTransition.Easing>
+        </BrushTransition>
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.16">
+          <BrushTransition.Easing><SplineEasing X1="0.2" Y1="0.8" X2="0.2" Y2="1" /></BrushTransition.Easing>
+        </BrushTransition>
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <!-- Pressed buttons sink a pixel, as on the web. -->
+  <Style Selector="Button:pressed">
+    <Setter Property="RenderTransform" Value="translateY(1px)" />
+  </Style>
+
+  <Style Selector="ProgressBar">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Value" Duration="0:0:0.16">
+          <DoubleTransition.Easing><SplineEasing X1="0.2" Y1="0.8" X2="0.2" Y2="1" /></DoubleTransition.Easing>
+        </DoubleTransition>
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <!-- Entrance: list rows and notes fade in and rise. -->
+  <Style Selector="ListBox.LSList ListBoxItem, Border.LSNote, StackPanel.LSEnter">
+    <Style.Animations>
+      <Animation Duration="0:0:0.42" FillMode="Backward">
+        <Animation.Easing><SplineEasing X1="0.2" Y1="0.8" X2="0.2" Y2="1" /></Animation.Easing>
+        <KeyFrame Cue="0%">
+          <Setter Property="Opacity" Value="0" />
+          <Setter Property="TranslateTransform.Y" Value="6" />
+        </KeyFrame>
+        <KeyFrame Cue="100%">
+          <Setter Property="Opacity" Value="1" />
+          <Setter Property="TranslateTransform.Y" Value="0" />
+        </KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+</Styles>

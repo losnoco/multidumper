@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- .NET bindings for libmultidumper's C API (include/multidumper/multidumper.h).
+       Needs the multidumper-native shared library at run time; see
+       Multidumper.Gui.csproj for how the app builds and ships it. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+</Project>

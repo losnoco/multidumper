@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Multidumper.Gui/Multidumper.Gui.csproj" />
+  <Project Path="Multidumper.Native/Multidumper.Native.csproj" />
+</Solution>

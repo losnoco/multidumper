@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Multidumper</AssemblyName>
+    <RootNamespace>Multidumper.Gui</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- MotionPreference P/Invokes user32 on Windows. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Multidumper.Native\Multidumper.Native.csproj" />
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <!--
+    The app needs the multidumper-native shared library next to it. By default
+    the build runs CMake's release preset at the repository root to make it, so
+    `dotnet run` works from a clean checkout. CI builds the library first and
+    passes -p:BuildMultidumperNative=false; -p:MultidumperNativeDir=... points
+    at a library built elsewhere.
+  -->
+  <PropertyGroup>
+    <MultidumperRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</MultidumperRoot>
+    <BuildMultidumperNative Condition="'$(BuildMultidumperNative)' == ''">true</BuildMultidumperNative>
+    <MultidumperNativeDir Condition="'$(MultidumperNativeDir)' == ''">$(MultidumperRoot)build/release/</MultidumperNativeDir>
+    <MultidumperNativeDir>$([MSBuild]::EnsureTrailingSlash('$(MultidumperNativeDir)'))</MultidumperNativeDir>
+    <MultidumperNativeFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">multidumper-native.dll</MultidumperNativeFile>
+    <MultidumperNativeFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">libmultidumper-native.dylib</MultidumperNativeFile>
+    <MultidumperNativeFile Condition="'$(MultidumperNativeFile)' == ''">libmultidumper-native.so</MultidumperNativeFile>
+  </PropertyGroup>
+
+  <Target Name="BuildMultidumperNative" BeforeTargets="BeforeBuild" Condition="'$(BuildMultidumperNative)' == 'true'">
+    <Exec Command="cmake --preset default" WorkingDirectory="$(MultidumperRoot)"
+          Condition="!Exists('$(MultidumperRoot)build/release/CMakeCache.txt')" />
+    <Exec Command="cmake --build --preset default --target multidumper-native" WorkingDirectory="$(MultidumperRoot)" />
+  </Target>
+
+  <ItemGroup>
+    <None Include="$(MultidumperNativeDir)$(MultidumperNativeFile)" Link="$(MultidumperNativeFile)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

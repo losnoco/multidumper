@@ -20,8 +20,9 @@ SPC and SFM render at the SNES's native 32 kHz; everything else at 44.1 kHz.
 | `include/multidumper/multidumper.hpp` | Public API of **libmultidumper** |
 | `lib/` | The library: loading and gunzipping, format detection, the GME and SPU renderers, WAV output, parallel rendering |
 | `cli/` | The `multidumper` command-line tool, a thin front end over the library |
+| `include/multidumper/multidumper.h`, `lib/c_api.cpp` | A C API over the library, built as the shared library **multidumper-native**, for other languages |
+| `gui/` | The desktop app: .NET bindings over the C API (`Multidumper.Native`) and an Avalonia UI (`Multidumper.Gui`) |
 | `third_party/` | Vendored Game_Music_Emu and Highly Experimental (SPU); see `third_party/README.md` |
-| `MultidumperGUI/` | The old .NET Windows GUI. It drives the CLI from before 2.0 and hasn't been updated yet |
 
 ## Building
 
@@ -36,6 +37,20 @@ cmake --build --preset default
 
 The binary is `build/release/multidumper`. Other presets: `debug`, and `asan`
 (AddressSanitizer + UndefinedBehaviorSanitizer; not on Windows).
+
+## Desktop app
+
+Needs the .NET 11 SDK and CMake. From the repository root:
+
+```bash
+dotnet run --project gui/Multidumper.Gui -c Release
+```
+
+The build runs CMake's release preset first to make `multidumper-native`, and
+copies it next to the app. Pass `-p:BuildMultidumperNative=false` to skip
+that, and `-p:MultidumperNativeDir=<folder>` to use a library built
+elsewhere. Open a song with **Open…**, by dropping it on the window, or as
+the first command-line argument.
 
 ## Command line
 
@@ -84,12 +99,21 @@ std::vector<std::filesystem::path> files = multidumper::dump(song, options);
 is a `multidumper::Error`. When `dump()` fails or is cancelled, it deletes the
 files it didn't finish.
 
+### Other languages
+
+`include/multidumper/multidumper.h` is a small C API with no exceptions:
+open a song, read its information as JSON, and dump it with start and
+progress callbacks and a cancellation flag. `gui/Multidumper.Native` shows
+how to call it from .NET.
+
 ## Changes from 1.x
 
 - Cross-platform CMake build replacing the Visual Studio 2017 / Windows XP
   project. The dead Bitbucket submodules, foobar2000's `pfc` and the vendored
   zlib are gone.
-- Split into a library and a CLI.
+- Split into a library and a CLI, with a C API for other languages.
+- The Windows Forms GUI is replaced by a cross-platform Avalonia app that
+  links the library instead of running the CLI.
 - `--instruments` is now `--split samples`, reimplemented in the vendored SNES
   DSP since the Game_Music_Emu fork it used is gone. It writes only the
   samples the track uses (named by hex SRCN) instead of 256 files.

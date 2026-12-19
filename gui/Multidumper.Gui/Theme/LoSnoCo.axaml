@@ -1,0 +1,112 @@
+<!--
+  LoSnoCo design tokens for Avalonia. This file is the only place brand values
+  are written out; everything else refers to these keys.
+
+  Desktop type scale follows the LoSnoCo XAML reference (body 13, labels 9.5
+  with 0.2em tracking); colours are tokens.json.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <Color x:Key="LSBgColor">#F4F3F0</Color>
+      <Color x:Key="LSSurfaceColor">#ECEAE5</Color>
+      <Color x:Key="LSSurface2Color">#E4E2DC</Color>
+      <Color x:Key="LSBorderColor">#D8D5CE</Color>
+      <Color x:Key="LSBorderStrongColor">#B8B5AE</Color>
+      <Color x:Key="LSMutedColor">#888880</Color>
+      <Color x:Key="LSTextColor">#1A1917</Color>
+      <Color x:Key="LSTealColor">#00967F</Color>
+      <Color x:Key="LSSecondaryHoverColor">#E0DDD7</Color>
+      <Color x:Key="LSSecondaryActiveColor">#D3D0CA</Color>
+      <!-- List selection: teal-light tint; text keeps its colour. -->
+      <Color x:Key="LSSelectionColor">#1A00967F</Color>
+      <Color x:Key="LSSelectionHoverColor">#2600967F</Color>
+      <Color x:Key="LSSelectionPressedColor">#3300967F</Color>
+      <!-- Fluent's accent and page colours, from the tokens above. -->
+      <StaticResource x:Key="SystemAccentColor" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemAccentColorLight1" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemAccentColorLight2" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemAccentColorLight3" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemAccentColorDark1" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemAccentColorDark2" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemAccentColorDark3" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemRegionColor" ResourceKey="LSBgColor" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="LSBgColor">#111C1A</Color>
+      <Color x:Key="LSSurfaceColor">#182926</Color>
+      <Color x:Key="LSSurface2Color">#1E332F</Color>
+      <Color x:Key="LSBorderColor">#243D38</Color>
+      <Color x:Key="LSBorderStrongColor">#2F524B</Color>
+      <Color x:Key="LSMutedColor">#7A9E98</Color>
+      <Color x:Key="LSTextColor">#E5EFED</Color>
+      <Color x:Key="LSTealColor">#0DF2C9</Color>
+      <Color x:Key="LSSecondaryHoverColor">#1E332F</Color>
+      <Color x:Key="LSSecondaryActiveColor">#243D38</Color>
+      <!-- List selection: teal tint; text keeps its colour. -->
+      <Color x:Key="LSSelectionColor">#330DF2C9</Color>
+      <Color x:Key="LSSelectionHoverColor">#4D0DF2C9</Color>
+      <Color x:Key="LSSelectionPressedColor">#660DF2C9</Color>
+      <!-- Fluent's accent and page colours, from the tokens above. -->
+      <StaticResource x:Key="SystemAccentColor" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemAccentColorLight1" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemAccentColorLight2" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemAccentColorLight3" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemAccentColorDark1" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemAccentColorDark2" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemAccentColorDark3" ResourceKey="LSTealColor" />
+      <StaticResource x:Key="SystemRegionColor" ResourceKey="LSBgColor" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- Theme-independent -->
+  <Color x:Key="LSOrangeColor">#F25E0D</Color>
+  <Color x:Key="LSOrangeHoverColor">#D94E08</Color>
+  <Color x:Key="LSOrangeActiveColor">#C04507</Color>
+  <Color x:Key="LSOnOrangeColor">#FFFFFF</Color>
+  <Color x:Key="LSPurpleColor">#7B41B9</Color>
+  <Color x:Key="LSErrorColor">#C0392B</Color>
+
+  <SolidColorBrush x:Key="LSBgBrush" Color="{DynamicResource LSBgColor}" />
+  <SolidColorBrush x:Key="LSSurfaceBrush" Color="{DynamicResource LSSurfaceColor}" />
+  <SolidColorBrush x:Key="LSSurface2Brush" Color="{DynamicResource LSSurface2Color}" />
+  <SolidColorBrush x:Key="LSBorderBrush" Color="{DynamicResource LSBorderColor}" />
+  <SolidColorBrush x:Key="LSBorderStrongBrush" Color="{DynamicResource LSBorderStrongColor}" />
+  <SolidColorBrush x:Key="LSMutedBrush" Color="{DynamicResource LSMutedColor}" />
+  <SolidColorBrush x:Key="LSTextBrush" Color="{DynamicResource LSTextColor}" />
+  <SolidColorBrush x:Key="LSTealBrush" Color="{DynamicResource LSTealColor}" />
+  <SolidColorBrush x:Key="LSSecondaryHoverBrush" Color="{DynamicResource LSSecondaryHoverColor}" />
+  <SolidColorBrush x:Key="LSSecondaryActiveBrush" Color="{DynamicResource LSSecondaryActiveColor}" />
+  <SolidColorBrush x:Key="LSSelectionBrush" Color="{DynamicResource LSSelectionColor}" />
+  <SolidColorBrush x:Key="LSSelectionHoverBrush" Color="{DynamicResource LSSelectionHoverColor}" />
+  <SolidColorBrush x:Key="LSSelectionPressedBrush" Color="{DynamicResource LSSelectionPressedColor}" />
+  <SolidColorBrush x:Key="LSOrangeBrush" Color="{StaticResource LSOrangeColor}" />
+  <SolidColorBrush x:Key="LSOrangeHoverBrush" Color="{StaticResource LSOrangeHoverColor}" />
+  <SolidColorBrush x:Key="LSOrangeActiveBrush" Color="{StaticResource LSOrangeActiveColor}" />
+  <SolidColorBrush x:Key="LSOnOrangeBrush" Color="{StaticResource LSOnOrangeColor}" />
+  <SolidColorBrush x:Key="LSPurpleBrush" Color="{StaticResource LSPurpleColor}" />
+  <SolidColorBrush x:Key="LSErrorBrush" Color="{StaticResource LSErrorColor}" />
+
+  <FontFamily x:Key="LSFontSans">avares://Multidumper/Assets/Fonts#Inter Variable LoSnoCo</FontFamily>
+  <!-- Fluent's controls take their font from this key. -->
+  <FontFamily x:Key="ContentControlThemeFontFamily">avares://Multidumper/Assets/Fonts#Inter Variable LoSnoCo</FontFamily>
+
+  <x:Double x:Key="LSFontBody">13</x:Double>
+  <x:Double x:Key="LSFontTechnical">12</x:Double>
+  <x:Double x:Key="LSFontSubheading">15</x:Double>
+  <x:Double x:Key="LSFontHeading">22</x:Double>
+  <x:Double x:Key="LSFontLabel">9.5</x:Double>
+  <!-- 0.2em of the label size -->
+  <x:Double x:Key="LSTrackingLabel">1.9</x:Double>
+
+  <Thickness x:Key="LSSpaceSm">8</Thickness>
+  <Thickness x:Key="LSSpaceMd">16</Thickness>
+  <Thickness x:Key="LSSpaceLg">24</Thickness>
+  <Thickness x:Key="LSButtonPadding">14,7</Thickness>
+
+  <CornerRadius x:Key="LSRadiusContainer">10</CornerRadius>
+  <CornerRadius x:Key="LSRadiusCard">8</CornerRadius>
+  <CornerRadius x:Key="LSRadiusButton">6</CornerRadius>
+  <CornerRadius x:Key="LSRadiusNote">6</CornerRadius>
+</ResourceDictionary>
