@@ -122,7 +122,7 @@ jobs:
           mkdir -p "build/dist/$name/cli"
           cp -R build/gui/. "build/dist/$name/"
           for exe in build/release/multidumper build/release/multidumper.exe; do
-              [[ -f "$exe" ]] && cp "$exe" "build/dist/$name/cli/"
+              if [[ -f "$exe" ]]; then cp "$exe" "build/dist/$name/cli/"; fi
           done
           cd build/dist
           if [[ "$os" == windows ]]; then
