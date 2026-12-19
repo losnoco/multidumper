@@ -84,6 +84,8 @@ target_link_libraries(multidumper PRIVATE
 foreach(target libmultidumper multidumper)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
+        # strerror and _wfopen are fine; MSVC's "use the _s variant" nags aren't.
+        target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)
     else()
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
     endif()
