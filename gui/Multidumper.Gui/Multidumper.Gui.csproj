@@ -32,7 +32,8 @@
     <MultidumperRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</MultidumperRoot>
     <BuildMultidumperNative Condition="'$(BuildMultidumperNative)' == ''">true</BuildMultidumperNative>
     <MultidumperNativeDir Condition="'$(MultidumperNativeDir)' == ''">$(MultidumperRoot)build/release/</MultidumperNativeDir>
-    <MultidumperNativeDir>$([MSBuild]::EnsureTrailingSlash('$(MultidumperNativeDir)'))</MultidumperNativeDir>
+    <!-- A property given on the command line can't be rewritten, hence a new one. -->
+    <MultidumperNativeFolder>$([MSBuild]::EnsureTrailingSlash('$(MultidumperNativeDir)'))</MultidumperNativeFolder>
     <MultidumperNativeFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">multidumper-native.dll</MultidumperNativeFile>
     <MultidumperNativeFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">libmultidumper-native.dylib</MultidumperNativeFile>
     <MultidumperNativeFile Condition="'$(MultidumperNativeFile)' == ''">libmultidumper-native.so</MultidumperNativeFile>
@@ -45,7 +46,7 @@
   </Target>
 
   <ItemGroup>
-    <None Include="$(MultidumperNativeDir)$(MultidumperNativeFile)" Link="$(MultidumperNativeFile)"
+    <None Include="$(MultidumperNativeFolder)$(MultidumperNativeFile)" Link="$(MultidumperNativeFile)"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 </Project>

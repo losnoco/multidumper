@@ -116,6 +116,23 @@ jobs:
           path: build/gui
           if-no-files-found: error
 
+      # The macOS app, for both architectures. CI signs it ad hoc: these
+      # builds are for testing, and Gatekeeper stops them once downloaded.
+      # Releases are signed and notarized with gui/macos/make-app.sh --sign.
+      - name: Build the macOS app
+        if: runner.os == 'macOS'
+        run: |
+          gui/macos/make-app.sh --arch arm64 --out build/app-arm64
+          gui/macos/make-app.sh --arch x86_64 --out build/app-x86_64
+
+      - name: Upload the macOS app
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: multidumper-app-macOS
+          path: build/app-*/multidumper-*.zip
+          if-no-files-found: error
+
       - name: Upload the CLI
         uses: actions/upload-artifact@v4
         with:

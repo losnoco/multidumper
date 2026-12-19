@@ -52,6 +52,21 @@ that, and `-p:MultidumperNativeDir=<folder>` to use a library built
 elsewhere. Open a song with **Open…**, by dropping it on the window, or as
 the first command-line argument.
 
+### macOS app
+
+`gui/macos/make-app.sh` builds `multidumper.app`, self-contained so it
+needs no .NET install, for one architecture (`--arch arm64` or `x86_64`,
+default this Mac's), into `build/macos/` with a zip beside it. It needs
+macOS 15 or later. Finder offers it under Open With for the formats it
+reads.
+
+```bash
+gui/macos/make-app.sh --sign "Developer ID Application: …" --notarize <notarytool profile>
+```
+
+Without `--sign` the app is signed ad hoc and only runs on the Mac that
+built it. CI builds it that way for both architectures.
+
 ## Command line
 
 ```
