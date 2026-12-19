@@ -13,6 +13,15 @@ Supported input:
 
 SPC and SFM render at the SNES's native 32 kHz; everything else at 44.1 kHz.
 
+## Download
+
+The desktop app for macOS 15 or later, signed and notarized:
+
+- [Apple Silicon](https://assets.losno.co/multidumper/2.0.0/multidumper-2.0.0-macos-arm64.zip)
+- [Intel](https://assets.losno.co/multidumper/2.0.0/multidumper-2.0.0-macos-x86_64.zip)
+
+Other platforms build from source, below.
+
 ## Layout
 
 | Path | What |
